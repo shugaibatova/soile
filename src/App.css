@@ -1,0 +1,506 @@
+/* import React, { useEffect, useMemo, useState } from "react";
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  Database,
+  Flame,
+  Globe2,
+  Headphones,
+  Home,
+  Layers3,
+  Loader2,
+  Menu,
+  Mic,
+  Play,
+  Server,
+  Sparkles,
+  Star,
+  Trophy,
+  User,
+  Users,
+  Volume2,
+} from "lucide-react";
+
+const API_URL = "http://localhost:4000";
+
+const fallbackLessons = [
+  { id: 1, title: "Greetings", category: "Basic communication", total_words: 12 },
+  { id: 2, title: "Family", category: "Daily life", total_words: 10 },
+  { id: 3, title: "Food", category: "Daily life", total_words: 12 },
+  { id: 4, title: "Travel", category: "Communication", total_words: 12 },
+];
+
+const fallbackWords = [
+  { id: 1, kazakh: "Сәлем", latin: "Sälem", english: "Hello / Hi" },
+  { id: 2, kazakh: "Рақмет", latin: "Raqmet", english: "Thank you" },
+  { id: 3, kazakh: "Қалайсың?", latin: "Qalaisyń?", english: "How are you?" },
+  { id: 4, kazakh: "Жақсымын", latin: "Jaqsymyn", english: "I am fine" },
+];
+
+const fallbackQuiz = {
+  id: 1,
+  question: "What is the meaning of Рақмет?",
+  option_a: "Hello",
+  option_b: "Thank you",
+  option_c: "How are you?",
+  option_d: "Goodbye",
+  correct_answer: "B",
+};
+
+const fallbackProgress = {
+  completedLessons: 18,
+  learnedWords: 126,
+  quizScore: 87,
+  streak: 5,
+};
+
+export default function SoileFullStackApp() {
+  const [screen, setScreen] = useState("welcome");
+  const [lessons, setLessons] = useState(fallbackLessons);
+  const [words, setWords] = useState(fallbackWords);
+  const [quiz, setQuiz] = useState(fallbackQuiz);
+  const [progress, setProgress] = useState(fallbackProgress);
+  const [selectedAnswer, setSelectedAnswer] = useState("B");
+  const [apiStatus, setApiStatus] = useState("checking");
+  const [saveStatus, setSaveStatus] = useState("Not saved yet");
+
+  useEffect(() => {
+    loadFullStackData();
+  }, []);
+
+  async function loadFullStackData() {
+    setApiStatus("checking");
+    try {
+      const [healthRes, lessonsRes, wordsRes, quizRes, progressRes] = await Promise.all([
+        fetch(`${API_URL}/api/health`),
+        fetch(`${API_URL}/api/lessons`),
+        fetch(`${API_URL}/api/words/1`),
+        fetch(`${API_URL}/api/quiz/1`),
+        fetch(`${API_URL}/api/progress/1`),
+      ]);
+
+      if (!healthRes.ok) throw new Error("Backend health check failed");
+
+      const lessonsData = await lessonsRes.json();
+      const wordsData = await wordsRes.json();
+      const quizData = await quizRes.json();
+      const progressData = await progressRes.json();
+
+      setLessons(lessonsData.length ? lessonsData : fallbackLessons);
+      setWords(wordsData.length ? wordsData : fallbackWords);
+      setQuiz(quizData || fallbackQuiz);
+      setProgress(progressData || fallbackProgress);
+      setApiStatus("connected");
+    } catch (error) {
+      setApiStatus("offline");
+      setLessons(fallbackLessons);
+      setWords(fallbackWords);
+      setQuiz(fallbackQuiz);
+      setProgress(fallbackProgress);
+    }
+  }
+
+  async function submitQuiz() {
+    const isCorrect = selectedAnswer === quiz.correct_answer;
+    const newProgress = {
+      completedLessons: Number(progress.completedLessons || 0) + 1,
+      learnedWords: Number(progress.learnedWords || 0) + words.length,
+      quizScore: isCorrect ? 100 : 50,
+      streak: Number(progress.streak || 0) + 1,
+    };
+
+    setProgress(newProgress);
+    setScreen("progress");
+    setSaveStatus("Saving to database...");
+
+    try {
+      const res = await fetch(`${API_URL}/api/progress/1`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newProgress),
+      });
+
+      if (!res.ok) throw new Error("Save failed");
+      setSaveStatus("Saved to SQLite database ✅");
+      setApiStatus("connected");
+    } catch (error) {
+      setSaveStatus("Backend is offline, local UI updated only");
+      setApiStatus("offline");
+    }
+  }
+
+  const appStats = useMemo(
+    () => [
+      { label: "Lessons", value: lessons.length, icon: <BookOpen size={18} /> },
+      { label: "Words", value: words.length, icon: <Volume2 size={18} /> },
+      { label: "Streak", value: progress.streak || 0, icon: <Flame size={18} /> },
+    ],
+    [lessons, words, progress]
+  );
+
+  function Logo({ big = false }) {
+    return (
+      <div className="flex items-center gap-3">
+        <div className={`${big ? "h-14 w-14" : "h-11 w-11"} relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#77A982] via-[#73C9D3] to-[#2B5AA8] shadow-lg`}>
+          <div className="absolute left-3 top-2 h-5 w-5 rounded-full bg-yellow-300" />
+          <div className="absolute bottom-3 left-2 h-8 w-8 rotate-45 rounded bg-white" />
+          <div className="absolute bottom-4 right-2 h-7 w-7 rotate-45 rounded bg-cyan-100" />
+          <div className="absolute bottom-0 h-3 w-full bg-[#77A982]/80" />
+        </div>
+        <div>
+          <h1 className={`${big ? "text-5xl" : "text-2xl"} font-black tracking-tight text-[#23BFC9]`}>Soile</h1>
+          <p className="text-xs font-medium text-[#0E2B5C]/70">Til uirenu — tal besikten</p>
+        </div>
+      </div>
+    );
+  }
+
+  function StatusPill() {
+    const connected = apiStatus === "connected";
+    const checking = apiStatus === "checking";
+    return (
+      <div className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${connected ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : checking ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200" : "bg-rose-50 text-rose-700 ring-1 ring-rose-200"}`}>
+        {checking ? <Loader2 size={16} className="animate-spin" /> : <span className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-rose-500"}`} />}
+        {connected ? "Backend + DB connected" : checking ? "Checking backend" : "Backend offline"}
+      </div>
+    );
+  }
+
+  function PhoneShell({ children }) {
+    return (
+      <div className="mx-auto h-[600px] w-[292px] rounded-[38px] border-[6px] border-[#0E2B5C] bg-[#0E2B5C] p-1.5 shadow-2xl shadow-cyan-900/20">
+        <div className="relative h-full w-full overflow-hidden rounded-[29px] bg-white">
+          <div className="absolute left-5 top-3 z-20 text-[9px] font-semibold text-slate-400">9:41</div>
+          {children}
+        </div>
+      </div>
+    );
+  }
+
+  function AppBottomNav({ active }) {
+    const items = [
+      { id: "home", label: "Home", icon: <Home size={14} /> },
+      { id: "lesson", label: "Lessons", icon: <BookOpen size={14} /> },
+      { id: "practice", label: "Practice", icon: <Mic size={14} /> },
+      { id: "progress", label: "Progress", icon: <Trophy size={14} /> },
+      { id: "profile", label: "Profile", icon: <User size={14} /> },
+    ];
+
+    return (
+      <div className="absolute bottom-0 left-0 right-0 grid h-14 grid-cols-5 border-t border-slate-100 bg-white/95 backdrop-blur">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => {
+              if (item.id === "home") setScreen("home");
+              if (item.id === "lesson") setScreen("lesson");
+              if (item.id === "practice") setScreen("practice");
+              if (item.id === "progress") setScreen("progress");
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[8px] ${active === item.id ? "text-[#77A982]" : "text-slate-400"}`}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  function WelcomeScreen() {
+    return (
+      <PhoneShell>
+        <div className="relative h-full bg-[#EEF8F7] px-7 text-center">
+          <div className="pt-28">
+            <h2 className="text-4xl font-black text-[#23BFC9]">Soile</h2>
+            <p className="mt-2 text-[11px] text-slate-600">Til uirenu — tal besikten</p>
+          </div>
+
+          <div className="absolute inset-x-0 bottom-0 h-[255px] overflow-hidden bg-sky-200">
+            <div className="absolute bottom-0 left-0 h-40 w-full rounded-t-[45%] bg-[#96D28F]" />
+            <div className="absolute bottom-0 right-0 h-48 w-56 rounded-tl-[90%] bg-[#77A982]" />
+            <div className="absolute bottom-24 left-[-20px] h-24 w-56 rotate-[-7deg] rounded-[60%] bg-[#74C7E3]" />
+            <div className="absolute bottom-31 right-4 h-24 w-44 rotate-[15deg] rounded-[60%] bg-[#4B9BD8]" />
+            <div className="absolute bottom-20 left-[96px] h-20 w-20 rounded-t-full border-2 border-amber-200 bg-white" />
+            <div className="absolute bottom-20 left-[126px] h-10 w-8 rounded-t bg-amber-600" />
+          </div>
+
+          <div className="absolute inset-x-7 bottom-20 space-y-3">
+            <button onClick={() => setScreen("home")} className="h-12 w-full rounded-xl bg-[#2E63E6] text-sm font-bold text-white shadow-lg">Log In</button>
+            <button onClick={() => setScreen("home")} className="h-12 w-full rounded-xl border-2 border-[#2E63E6] bg-white text-sm font-bold text-[#2E63E6] shadow-md">Sign Up</button>
+          </div>
+        </div>
+      </PhoneShell>
+    );
+  }
+
+  function HomeScreen() {
+    const categoryCards = [
+      { title: "Greetings", icon: "👋", color: "bg-emerald-100" },
+      { title: "Family", icon: <Users size={19} />, color: "bg-purple-100" },
+      { title: "Food", icon: "🍽️", color: "bg-amber-100" },
+      { title: "Travel", icon: "🧳", color: "bg-sky-100" },
+    ];
+
+    return (
+      <PhoneShell>
+        <div className="px-6 pb-16 pt-8">
+          <div className="flex items-center justify-between">
+            <Menu size={17} className="text-[#0E2B5C]" />
+            <p className="text-xs font-black text-[#0E2B5C]">Home</p>
+            <Globe2 size={16} className="text-[#0E2B5C]" />
+          </div>
+
+          <h2 className="mt-8 text-xl font-black text-[#0E2B5C]">Сәлем, Шұғыла!</h2>
+          <p className="mt-1 text-[10px] text-slate-500">Let’s learn something new today.</p>
+
+          <div className="mt-5 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+            <p className="text-[10px] font-black text-slate-700">Daily Goal</p>
+            <div className="mt-3 flex items-center justify-between">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full border-[7px] border-[#77A982] text-sm font-black text-[#0E2B5C]">75%</div>
+              <div className="text-left">
+                <p className="text-base font-black text-[#0E2B5C]">15 / 20 min</p>
+                <p className="text-[10px] text-slate-500">🔥 {progress.streak} day streak</p>
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-5 text-[10px] font-black text-[#0E2B5C]">Lesson Categories</p>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            {categoryCards.map((card) => (
+              <button key={card.title} onClick={() => setScreen("lesson")} className={`${card.color} rounded-xl p-3 text-center shadow-sm transition hover:scale-[1.02]`}>
+                <div className="flex h-6 items-center justify-center text-[#77A982]">{card.icon}</div>
+                <p className="mt-1 text-[10px] font-bold text-[#0E2B5C]">{card.title}</p>
+              </button>
+            ))}
+          </div>
+
+          <p className="mt-5 text-[10px] font-black text-[#0E2B5C]">Continue Lesson</p>
+          <button onClick={() => setScreen("lesson")} className="mt-2 flex w-full items-center gap-3 rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-slate-600"><BookOpen size={15} /></div>
+            <div className="flex-1 text-left">
+              <p className="text-[10px] font-bold text-[#0E2B5C]">Lesson: Greetings</p>
+              <p className="text-[9px] text-slate-500">1 / 12 words from database</p>
+              <div className="mt-1 h-1 rounded-full bg-slate-200"><div className="h-full w-1/2 rounded-full bg-[#77A982]" /></div>
+            </div>
+            <ArrowRight size={14} className="text-slate-400" />
+          </button>
+        </div>
+        <AppBottomNav active="home" />
+      </PhoneShell>
+    );
+  }
+
+  function TopBar({ title, progressText }) {
+    return (
+      <div className="px-5 pt-8">
+        <div className="flex items-center justify-between">
+          <button onClick={() => setScreen("home")}><ChevronLeft size={17} className="text-[#0E2B5C]" /></button>
+          <p className="text-[10px] font-black text-[#0E2B5C]">{title}</p>
+          <div className="w-4" />
+        </div>
+        <p className="mt-3 text-center text-[11px] font-semibold text-[#0E2B5C]">{progressText}</p>
+        <div className="mt-2 h-1 rounded-full bg-slate-200"><div className="h-full w-1/3 rounded-full bg-[#77A982]" /></div>
+      </div>
+    );
+  }
+
+  function LessonScreen() {
+    return (
+      <PhoneShell>
+        <TopBar title="Lesson: Greetings" progressText="1 / 12" />
+        <div className="space-y-4 px-6 pt-6">
+          {words.slice(0, 4).map((w) => (
+            <div key={w.id} className="flex items-center gap-4 rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
+              <button className="flex h-10 w-10 items-center justify-center rounded-full bg-[#77A982] text-white shadow"><Play size={16} fill="white" /></button>
+              <div>
+                <p className="text-base font-black text-[#0E2B5C]">{w.kazakh}</p>
+                <p className="text-xs text-slate-500">{w.english}</p>
+              </div>
+            </div>
+          ))}
+          <div className="flex gap-2 rounded-xl bg-amber-50 p-3 text-[9px] text-slate-500">💡 Сөзді есту үшін дөңгелекті бас.</div>
+          <button onClick={() => setScreen("practice")} className="h-11 w-full rounded-xl bg-[#77A982] text-xs font-black text-white shadow">Continue to practice</button>
+        </div>
+      </PhoneShell>
+    );
+  }
+
+  function PracticeScreen() {
+    return (
+      <PhoneShell>
+        <TopBar title="Pronunciation" progressText="2 / 12" />
+        <div className="px-6 pt-8 text-center">
+          <p className="text-sm text-[#0E2B5C]">Сөйлемді қайтала!</p>
+          <div className="mt-8 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+            <h2 className="text-2xl font-black leading-tight text-[#0E2B5C]">Мен қазақша<br />үйреніп жүрмін</h2>
+            <p className="mt-2 text-xs text-slate-500">I am learning Kazakh</p>
+          </div>
+          <div className="mt-10 flex items-center justify-center gap-5 text-cyan-300">
+            <Volume2 size={28} />
+            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#77A982] text-white shadow-lg"><Mic size={42} /></div>
+            <Volume2 size={28} />
+          </div>
+          <button onClick={() => setScreen("quiz")} className="mt-8 h-12 w-full rounded-xl bg-[#77A982] text-sm font-black text-white shadow-md">Жазу / Continue</button>
+          <p className="mt-3 text-[9px] text-slate-500">Speak clearly and confidently</p>
+        </div>
+      </PhoneShell>
+    );
+  }
+
+  function QuizScreen() {
+    const options = [
+      ["A", quiz.option_a || "Hello"],
+      ["B", quiz.option_b || "Thank you"],
+      ["C", quiz.option_c || "How are you?"],
+      ["D", quiz.option_d || "Goodbye"],
+    ];
+
+    return (
+      <PhoneShell>
+        <TopBar title="Quiz" progressText="3 / 10" />
+        <div className="px-6 pt-12">
+          <h2 className="text-center text-lg font-black leading-tight text-[#0E2B5C]">{quiz.question || fallbackQuiz.question}</h2>
+          <div className="mt-8 space-y-3">
+            {options.map(([letter, answer]) => (
+              <button key={letter} onClick={() => setSelectedAnswer(letter)} className={`flex h-12 w-full items-center justify-between rounded-xl border px-3 text-xs shadow-sm ${selectedAnswer === letter ? "border-emerald-400 bg-emerald-50 text-[#0E2B5C]" : "border-slate-100 bg-white text-[#0E2B5C]"}`}>
+                <span className="flex items-center gap-3"><span className="flex h-6 w-6 items-center justify-center rounded-full border text-[10px]">{letter}</span>{answer}</span>
+                {selectedAnswer === letter && <CheckCircle2 size={17} className="text-emerald-500" />}
+              </button>
+            ))}
+          </div>
+          <button onClick={submitQuiz} className="mt-10 h-12 w-full rounded-xl bg-[#77A982] text-sm font-black text-white shadow-md">Submit</button>
+        </div>
+      </PhoneShell>
+    );
+  }
+
+  function ProgressScreen() {
+    const bars = [26, 36, 34, 44, 36, 38, 28];
+    return (
+      <PhoneShell>
+        <div className="px-5 pb-14 pt-8">
+          <div className="flex items-center justify-between"><div /><p className="text-xs font-black text-[#0E2B5C]">Progress</p><Database size={15} className="text-[#77A982]" /></div>
+          <div className="mt-5 flex items-center gap-3 rounded-xl bg-sky-100 p-3 shadow-sm">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#2E63E6] text-xl">👧</div>
+            <div className="flex-1">
+              <p className="text-base font-black text-[#0E2B5C]">Шұғыла</p>
+              <p className="text-[10px] font-bold text-cyan-600">Beginner · Level 4</p>
+              <div className="mt-2 h-1 rounded-full bg-white"><div className="h-full w-1/2 rounded-full bg-emerald-500" /></div>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-xl bg-emerald-50 p-2 text-center"><p className="text-[8px] text-slate-500">Lessons</p><p className="text-xl font-black text-[#0E2B5C]">{progress.completedLessons}</p></div>
+            <div className="rounded-xl bg-blue-50 p-2 text-center"><p className="text-[8px] text-slate-500">Words</p><p className="text-xl font-black text-[#0E2B5C]">{progress.learnedWords}</p></div>
+            <div className="rounded-xl bg-purple-50 p-2 text-center"><p className="text-[8px] text-slate-500">Score</p><p className="text-xl font-black text-[#0E2B5C]">{progress.quizScore}%</p></div>
+          </div>
+          <p className="mt-4 text-[10px] font-black text-[#0E2B5C]">Белсенділік</p>
+          <div className="mt-2 flex h-24 items-end justify-between gap-2 rounded-xl bg-white p-3 shadow-sm">
+            {bars.map((h, i) => (
+              <div key={i} className="flex flex-1 flex-col items-center gap-1"><div className="w-4 rounded-t bg-[#77A982]" style={{ height: `${h}px` }} /><span className="text-[7px] text-slate-400">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]}</span></div>
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-white p-3 text-center shadow-sm"><p className="text-[10px] font-bold text-[#0E2B5C]">Day Streak</p><p className="text-2xl font-black">🔥 {progress.streak}</p></div>
+            <div className="rounded-xl bg-white p-3 text-center shadow-sm"><p className="text-[10px] font-bold text-[#0E2B5C]">Database</p><p className="mt-2 text-[9px] text-emerald-600">{saveStatus}</p></div>
+          </div>
+          <p className="mt-4 text-[10px] font-black text-[#0E2B5C]">Жетістіктер</p>
+          <div className="mt-2 flex justify-between text-xl"><span>🏅</span><span>🔥</span><span>⭐</span><span>🏆</span></div>
+        </div>
+        <AppBottomNav active="progress" />
+      </PhoneShell>
+    );
+  }
+
+  function CurrentPhone() {
+    if (screen === "welcome") return <WelcomeScreen />;
+    if (screen === "home") return <HomeScreen />;
+    if (screen === "lesson") return <LessonScreen />;
+    if (screen === "practice") return <PracticeScreen />;
+    if (screen === "quiz") return <QuizScreen />;
+    return <ProgressScreen />;
+  }
+
+  return (
+    <div className="min-h-screen overflow-hidden bg-[#F4FAFC] text-[#0E2B5C]">
+      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6">
+        <Logo />
+        <div className="hidden items-center gap-8 text-sm font-semibold text-[#0E2B5C]/70 md:flex">
+          <a href="#features">Features</a>
+          <a href="#demo">Demo</a>
+          <a href="#stack">Full-stack</a>
+        </div>
+        <StatusPill />
+      </nav>
+
+      <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-6 pb-12 pt-8 lg:grid-cols-[1.08fr_0.92fr]">
+        <div>
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#77A982] shadow-sm ring-1 ring-slate-100"><Sparkles size={16} /> Full-stack MVP for Kazakh learning</div>
+          <h2 className="max-w-3xl text-6xl font-black leading-[1.02] tracking-tight text-[#0E2B5C] md:text-7xl">Learn Kazakh with a beautiful app demo.</h2>
+          <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600">Soile is a startup MVP application for learning Kazakh language through vocabulary lessons, pronunciation practice, quizzes, progress tracking, and achievements.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <button onClick={() => setScreen("welcome")} className="rounded-full bg-[#2E63E6] px-6 py-3 font-bold text-white shadow-lg shadow-blue-500/20">Start learning</button>
+            <button onClick={loadFullStackData} className="rounded-full bg-white px-6 py-3 font-bold text-[#0E2B5C] shadow-sm ring-1 ring-slate-200">Reload DB data</button>
+          </div>
+          <div className="mt-8 grid max-w-xl grid-cols-3 gap-3">
+            {appStats.map((stat) => (
+              <div key={stat.label} className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EAF8F5] text-[#77A982]">{stat.icon}</div>
+                <p className="text-3xl font-black">{stat.value}</p>
+                <p className="text-sm text-slate-500">{stat.label} from DB</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="relative" id="demo">
+          <div className="absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-br from-cyan-200 to-emerald-100 blur-3xl" />
+          <div className="relative"><CurrentPhone /></div>
+        </div>
+      </section>
+
+      <section id="features" className="mx-auto max-w-7xl px-6 py-14">
+        <div className="mb-8 flex items-end justify-between gap-6">
+          <div><p className="font-bold text-[#77A982]">Main functions</p><h3 className="mt-2 text-4xl font-black">Simple MVP, real functionality.</h3></div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-5">
+          {[
+            [BookOpen, "Vocabulary lessons", "Users learn Kazakh words with translations."],
+            [Headphones, "Pronunciation", "Users practice speaking and listening."],
+            [CheckCircle2, "Interactive quiz", "Answers are checked and progress is updated."],
+            [Trophy, "Achievements", "Badges and streaks motivate users."],
+            [Database, "Progress tracking", "Progress is saved in SQLite database."],
+          ].map(([Icon, title, text]) => (
+            <div key={title} className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF8F5] text-[#77A982]"><Icon size={24} /></div>
+              <h4 className="font-black">{title}</h4>
+              <p className="mt-2 text-sm leading-6 text-slate-500">{text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="stack" className="mx-auto max-w-7xl px-6 pb-16">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="rounded-3xl bg-[#0E2B5C] p-6 text-white shadow-xl">
+            <Layers3 className="mb-4 text-cyan-300" size={32} />
+            <h3 className="text-2xl font-black">Frontend</h3>
+            <p className="mt-3 text-white/70">React + Vite + Tailwind. It displays landing page, app screens, and sends requests to backend.</p>
+          </div>
+          <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+            <Server className="mb-4 text-[#77A982]" size={32} />
+            <h3 className="text-2xl font-black">Backend</h3>
+            <p className="mt-3 text-slate-500">Node.js + Express. It provides API routes for lessons, words, quiz, and progress.</p>
+          </div>
+          <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+            <Database className="mb-4 text-[#77A982]" size={32} />
+            <h3 className="text-2xl font-black">Database</h3>
+            <p className="mt-3 text-slate-500">SQLite stores users, lessons, vocabulary words, quiz questions, and user progress.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+} */
